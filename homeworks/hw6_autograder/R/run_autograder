@@ -6,8 +6,7 @@ set -e
 # /autograder/results/results.json — gradeR::calcGradesForGradescope()
 # writes that file for us.
 
-# TODO: rename TODO_SUBMISSION_NAME.R to match the filename students submit
-cp /autograder/submission/TODO_SUBMISSION_NAME.R /autograder/source/TODO_SUBMISSION_NAME.R
+cp /autograder/submission/hw6.R /autograder/source/hw6.R
 cd /autograder/source
 
 LC_ALL= Rscript grade_one_submission.R

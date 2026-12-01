@@ -3,12 +3,12 @@
 # No Docker, no Gradescope account needed — just R with testthat installed.
 #
 # Usage:
-#   ./test_locally.sh sample_submissions/passing/TODO_SUBMISSION_NAME.R
-#   ./test_locally.sh sample_submissions/failing/TODO_SUBMISSION_NAME.R
+#   ./test_locally.sh sample_submissions/passing/hw6.R
+#   ./test_locally.sh sample_submissions/failing/hw6.R
 #   ./test_locally.sh path/to/your/own/submission.R
 set -euo pipefail
 
-# TODO: must match the filename in run_autograder / grade_one_submission.R
+# must match the filename in run_autograder / grade_one_submission.R
 SUBMISSION_NAME="hw6.R"
 
 if [ -z "${1:-}" ]; then
