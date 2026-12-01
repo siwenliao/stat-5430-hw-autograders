@@ -11,8 +11,10 @@ opening the PR.
 - [ ] **`test_locally.sh` is executable.** `chmod +x` both `R/test_locally.sh`
       and `Python/test_locally.sh`, then confirm with `git diff --summary`
       that the mode change is actually staged. Git tracks the executable bit;
-      if it's missing, CI fails with `Permission denied` (exit 126) — this
-      looks like a CI/infra problem but it's just a forgotten `chmod`.
+      if it's missing, CI's `lint` job fails fast with a clear message now —
+      before this check existed it failed deep in `check-r`/`check-python`
+      with a bare `Permission denied` (exit 126) that looked like a CI/infra
+      problem rather than a forgotten `chmod`.
 - [ ] **No hardcoded personal paths anywhere** — not in `sample_submissions/`,
       not in your own solution key. Search for `setwd(`, `os.chdir(`, and any
       absolute path containing a username or `Desktop`/`Documents`. These
@@ -24,19 +26,23 @@ opening the PR.
       `TODO_SUBMISSION_NAME` must become the exact filename students submit
       (e.g. `hw6.R`), and it has to match in all three places: `run_autograder`,
       `grade_one_submission.R`, and `test_locally.sh`.
-      **CI will never catch this if you forget.** CI only ever runs
-      `test_locally.sh`; it never executes `run_autograder`. A leftover
-      `TODO_SUBMISSION_NAME.R` will sail through every CI check and then fail
-      on the *actual* Gradescope run with "We did not receive any results for
-      this submission" / `cp: cannot stat ... No such file or directory`.
-      Check this file by eye — nothing automated is watching it.
+      CI's `lint` job greps `run_autograder` for the literal string
+      `TODO_SUBMISSION_NAME` and fails if it's still there, and `check-r`
+      actually simulates Gradescope's own directory layout and runs
+      `run_autograder` for real — but both of those were added *after* this
+      exact bug shipped silently and only showed up on the real Gradescope
+      run ("We did not receive any results for this submission" /
+      `cp: cannot stat ... No such file or directory`). Still worth checking
+      by eye; don't assume CI is the only thing that has to catch it.
 - [ ] **The "failing" sample submission is *actually* wrong.** An exact copy
       of the passing sample (or any submission that happens to satisfy every
-      check) defeats the CI gate that exists specifically to catch this. If
-      you don't have time to write a deliberately-subtle wrong answer, an
-      empty file (same filename, no content) is an honest, acceptable
-      placeholder — it fails every check for a real reason. A *duplicate* of
-      the passing sample is not.
+      check) defeats the CI gate that exists specifically to catch this.
+      CI's `lint` job now flags a byte-identical passing/failing pair
+      directly, but don't rely on that alone — think about what wrong answer
+      you actually want your tests to catch. If you don't have time to write
+      a deliberately-subtle wrong answer, an empty file (same filename, no
+      content) is an honest, acceptable placeholder — it fails every check
+      for a real reason. A *duplicate* of the passing sample is not.
 - [ ] **Run `test_locally.sh` against both samples and read the exit code**,
       not just the printed summary — `echo $?` right after, don't pipe
       through something that eats it (e.g. `| tail` silently replaces `$?`
@@ -99,6 +105,16 @@ opening the PR.
       out, same convention as the Python side; only the inputs to the plot
       (a color vector, factor levels, the data frame's column names) should
       be checked by your tests.
+- [ ] **`gradeR::calcGradesForGradescope()` writes to a hardcoded absolute
+      path, `/autograder/results/results.json`, by default** (not relative
+      to whatever directory you ran it from). If you're simulating
+      Gradescope's layout to debug `run_autograder` locally or in CI, you
+      need the real `/autograder/{submission,source,results}` directories to
+      exist — a stand-in temp directory won't work no matter how you
+      rewrite `run_autograder`'s own paths, because the hardcoded path is
+      inside the R package itself, not in anything you control. (Pass
+      `which_results = "testing"` instead to get a relative `results.json`
+      for ad-hoc local debugging.)
 - [ ] **Be careful with a second `merge()` on two already-merged tables.**
       If both sides already carry `.x`/`.y` suffixes from a prior merge and
       you call `merge(a, b)` without `by=`/`by.x=`/`by.y=`, R auto-joins on
