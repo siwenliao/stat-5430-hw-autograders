@@ -9,7 +9,8 @@ HW6
 ## What's here
 
 - `R/` — checks for the R part of the assignment, using `testthat` + `gradeR`
-- `Python/` — checks for the Python part of the assignment, using `pytest`
+- `Python/` — checks for the Python part of the assignment, using
+  Otter-Grader (`otter generate`/`otter run`)
 
 Delete whichever language folder doesn't apply if the homework is
 single-language.
