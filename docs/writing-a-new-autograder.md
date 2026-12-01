@@ -107,7 +107,17 @@ the exact same grading engine Gradescope will eventually run — just without
 Gradescope's specific container environment (that's what CI checks next,
 and what the instructor double-checks before uploading).
 
-## 7. Open the PR
+## 7. Run the checklist
+
+Before opening the PR, go through
+[`autograder-checklist.md`](autograder-checklist.md) — it's a list of real
+bugs (hardcoded paths, format mismatches, a test suite that can't actually
+fail) that each passed every check above and only broke later, either on a
+real submission or on the actual Gradescope run. CI (`lint` and `check-r`'s
+Gradescope-simulation steps) now statically catches a few of these, but not
+all of them — the checklist covers the rest.
+
+## 8. Open the PR
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for the mechanics. Once it's
 merged, your job is done — building the Gradescope zip and uploading it is

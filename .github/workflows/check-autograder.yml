@@ -31,6 +31,67 @@ jobs:
           echo "dirs=$json" >> "$GITHUB_OUTPUT"
           echo "Changed homework dirs: $json"
 
+  lint:
+    # Fast, dependency-free sanity checks that would otherwise only surface
+    # as a confusing failure much later — either deep in a test_locally.sh
+    # run, or (worse) on the real Gradescope run, which nothing in CI
+    # exercises. Catches exactly the mistakes made (and found the hard way)
+    # while building hw6's autograder.
+    needs: discover
+    if: needs.discover.outputs.dirs != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJson(needs.discover.outputs.dirs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: test_locally.sh must be executable
+        run: |
+          fail=0
+          for f in "${{ matrix.dir }}"/R/test_locally.sh "${{ matrix.dir }}"/Python/test_locally.sh; do
+            [ -f "$f" ] || continue
+            if [ ! -x "$f" ]; then
+              echo "::error file=$f::not executable — chmod +x $f (git tracks this bit; CI will fail with 'Permission denied' otherwise)"
+              fail=1
+            fi
+          done
+          exit $fail
+      - name: run_autograder must not still say TODO_SUBMISSION_NAME
+        run: |
+          f="${{ matrix.dir }}/R/run_autograder"
+          if [ -f "$f" ] && grep -q "TODO_SUBMISSION_NAME" "$f"; then
+            echo "::error file=$f::still has the template placeholder — rename it to the exact filename students submit (e.g. hw6.R) in run_autograder, grade_one_submission.R, and test_locally.sh. CI never runs run_autograder directly, so this slips through every other check and only fails for real on Gradescope."
+            exit 1
+          fi
+      - name: no hardcoded personal paths
+        run: |
+          fail=0
+          while IFS= read -r -d '' f; do
+            if grep -nE 'setwd\("?(~|/Users/|/home/)|os\.chdir\("?(/Users/|/home/)' "$f" > /tmp/hits; then
+              echo "::error file=$f::hardcoded personal path found — $(cat /tmp/hits | head -1 | cut -c1-120)"
+              fail=1
+            fi
+          done < <(find "${{ matrix.dir }}" \( -name '*.R' -o -name '*.py' \) -print0)
+          exit $fail
+      - name: failing sample must not be a copy of the passing sample
+        run: |
+          fail=0
+          for lang in R Python; do
+            pdir="${{ matrix.dir }}/$lang/sample_submissions/passing"
+            fdir="${{ matrix.dir }}/$lang/sample_submissions/failing"
+            [ -d "$pdir" ] && [ -d "$fdir" ] || continue
+            while IFS= read -r -d '' pf; do
+              name=$(basename "$pf")
+              ff="$fdir/$name"
+              if [ -f "$ff" ] && cmp -s "$pf" "$ff"; then
+                echo "::error file=$ff::byte-identical to $pf — the failing sample needs to actually be wrong (or at least empty), not a copy of the passing one, or the 'failing sample must NOT pass' check below can't do its job"
+                fail=1
+              fi
+            done < <(find "$pdir" -type f -print0)
+          done
+          exit $fail
+
   check-r:
     needs: discover
     if: needs.discover.outputs.dirs != '[]'
@@ -66,6 +127,68 @@ jobs:
             echo "::error::sample_submissions/failing/$file passed every check — these tests aren't actually distinguishing correct from incorrect answers."
             exit 1
           fi
+      # Everything above exercises test_locally.sh, which is hand-rolled and
+      # separate from what Gradescope actually runs. run_autograder is the
+      # real entry point Gradescope uses and nothing else here touches it —
+      # that gap is exactly how a leftover TODO_SUBMISSION_NAME placeholder
+      # made it through every check above and only failed for real on
+      # Gradescope. Simulate Gradescope's own directory layout and run it
+      # directly, for both samples, so that specific failure mode can't
+      # happen silently again.
+      - name: Simulate Gradescope run_autograder (passing sample)
+        if: steps.check.outputs.has_r == 'true'
+        run: |
+          sudo mkdir -p /autograder/submission /autograder/source /autograder/results
+          sudo chown -R "$(id -u):$(id -g)" /autograder
+          cd "${{ matrix.dir }}/R"
+          subfile=$(grep -oP 'cp /autograder/submission/\K\S+' run_autograder)
+          sample=$(ls sample_submissions/passing/* 2>/dev/null | head -n1)
+          if [ -z "$sample" ]; then echo "::error::no file in sample_submissions/passing/"; exit 1; fi
+          cp "$sample" "/autograder/submission/$subfile"
+          rsync -a --exclude 'sample_submissions' --exclude 'test_locally.sh' ./ /autograder/source/
+          chmod +x /autograder/source/run_autograder
+          cd /autograder/source
+          ./run_autograder
+          if [ ! -s /autograder/results/results.json ]; then
+            echo "::error::run_autograder did not produce /autograder/results/results.json for the passing sample — this is exactly Gradescope's 'We did not receive any results for this submission' error. Check that run_autograder's filename matches what test_locally.sh and grade_one_submission.R expect."
+            exit 1
+          fi
+          python3 -c "
+          import json
+          with open('/autograder/results/results.json') as f:
+              tests = json.load(f)['tests']
+          score = sum(t['score'] for t in tests)
+          possible = sum(t['max_score'] for t in tests)
+          print(f'Score: {score}/{possible}')
+          raise SystemExit(0 if score >= possible else 1)
+          "
+      - name: Simulate Gradescope run_autograder (failing sample)
+        if: steps.check.outputs.has_r == 'true'
+        run: |
+          sudo rm -rf /autograder
+          sudo mkdir -p /autograder/submission /autograder/source /autograder/results
+          sudo chown -R "$(id -u):$(id -g)" /autograder
+          cd "${{ matrix.dir }}/R"
+          subfile=$(grep -oP 'cp /autograder/submission/\K\S+' run_autograder)
+          sample=$(ls sample_submissions/failing/* 2>/dev/null | head -n1)
+          if [ -z "$sample" ]; then echo "::error::no file in sample_submissions/failing/"; exit 1; fi
+          cp "$sample" "/autograder/submission/$subfile"
+          rsync -a --exclude 'sample_submissions' --exclude 'test_locally.sh' ./ /autograder/source/
+          chmod +x /autograder/source/run_autograder
+          cd /autograder/source
+          ./run_autograder || true
+          if [ -s /autograder/results/results.json ]; then
+            python3 -c "
+            import json, sys
+            with open('/autograder/results/results.json') as f:
+                tests = json.load(f)['tests']
+            score = sum(t['score'] for t in tests)
+            possible = sum(t['max_score'] for t in tests)
+            print(f'Score: {score}/{possible}')
+            sys.exit(0 if score >= possible else 1)
+            " && { echo "::error::the failing sample scored full marks through the real run_autograder path — these tests aren't distinguishing correct from incorrect answers."; exit 1; }
+          fi
+          exit 0
 
   check-python:
     needs: discover
