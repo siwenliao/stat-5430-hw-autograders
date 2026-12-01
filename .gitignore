@@ -13,3 +13,6 @@ __pycache__/
 report.xml
 
 .DS_Store
+
+# ignore zips
+*.zip
