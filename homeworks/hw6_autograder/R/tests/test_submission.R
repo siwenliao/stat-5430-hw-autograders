@@ -6,7 +6,7 @@ B <- matrix(1:6, nrow = 3)   # 3 x 2
 
 
 # Question 1a ------------------------------------------------------------------
-test_that("1a: vec() stacks columns into a vector", {
+test_that("1a: vec() stacks columns into a vector (visible)", {
   expect_true(exists("vec"))
   expect_null(dim(vec(M)))                                
   expect_equal(vec(M), c(M[, 1], M[, 2], M[, 3]))         
@@ -16,7 +16,7 @@ test_that("1a: vec() stacks columns into a vector", {
 
 # Question 1b ------------------------------------------------------------------
 # unVec() should undo vec(), filling column by column
-test_that("1b: unVec() rebuilds the matrix", {
+test_that("1b: unVec() rebuilds the matrix (visible)", {
   expect_true(exists("unVec"))
   expect_identical(unVec(vec(M), 2), M)                   # round trip
   expect_equal(dim(unVec(1:6, 2)), c(2, 3))
@@ -26,7 +26,7 @@ test_that("1b: unVec() rebuilds the matrix", {
 
 # Question 1c ------------------------------------------------------------------
 # stackUp(m, B) should equal 1_m %x% B (m copies of B stacked vertically)
-test_that("1c: stackUp() matches 1_m %x% B", {
+test_that("1c: stackUp() matches 1_m %x% B (visible)", {
   expect_true(exists("stackUp"))
   for (m in c(1, 2, 4)) {
     expect_equal(stackUp(m, B), matrix(1, m, 1) %x% B,
@@ -37,7 +37,7 @@ test_that("1c: stackUp() matches 1_m %x% B", {
 
 
 # Question 1d ------------------------------------------------------------------
-test_that("1d: shoulderToShoulder() matches t(1_n) %x% B", {
+test_that("1d: shoulderToShoulder() matches t(1_n) %x% B (visible)", {
   expect_true(exists("shoulderToShoulder"))
   for (n in c(1, 2, 4)) {
     expect_equal(shoulderToShoulder(n, B), matrix(1, 1, n) %x% B,
@@ -48,7 +48,7 @@ test_that("1d: shoulderToShoulder() matches t(1_n) %x% B", {
 
 
 # Question 2a ------------------------------------------------------------------
-test_that("2a: data sets are read in with -9 as NA", {
+test_that("2a: data sets are read in with -9 as NA (visible)", {
   for (nm in c("mida", "midb", "midi", "midp")) {
     expect_true(exists(nm))
     expect_s3_class(get(nm), "data.frame")
@@ -58,7 +58,7 @@ test_that("2a: data sets are read in with -9 as NA", {
 
 
 # Question 2b ------------------------------------------------------------------
-test_that("2b: sameConflict is correct and midb is unchanged", {
+test_that("2b: sameConflict is correct and midb is unchanged (visible)", {
   rows2 <- midb[midb$dispnum == 2, ]
   expect_equal(nrow(rows2), 2)
   expect_length(unique(rows2$sidea), 2)                   # opposite sides
@@ -72,7 +72,7 @@ test_that("2b: sameConflict is correct and midb is unchanged", {
 
 
 # Question 2c ------------------------------------------------------------------
-test_that("2c: join1 has the right rows and columns", {
+test_that("2c: join1 has the right rows and columns (visible)", {
   expect_true(exists("join1"))
   expect_false(any(duplicated(mida$dispnum)))             # 1 row per dispute
   expect_equal(nrow(join1), sum(midb$dispnum %in% mida$dispnum))
@@ -81,7 +81,7 @@ test_that("2c: join1 has the right rows and columns", {
 
 
 # Question 2d ------------------------------------------------------------------
-test_that("2d: theyAreNotTheSame matches the unmatched dispute count", {
+test_that("2d: theyAreNotTheSame matches the unmatched dispute count (visible)", {
   unmatched <- sum(!mida$dispnum %in% midb$dispnum) +
     sum(!midb$dispnum %in% mida$dispnum)
   expect_type(theyAreNotTheSame, "logical")
@@ -91,7 +91,7 @@ test_that("2d: theyAreNotTheSame matches the unmatched dispute count", {
 
 
 # Question 2e ------------------------------------------------------------------
-test_that("2e: join2 is correct and inner vs outer differ", {
+test_that("2e: join2 is correct and inner vs outer differ (visible)", {
   expect_true(exists("join2"))
   expect_false(any(duplicated(midi$incidnum)))            # 1 row per incident
   expect_equal(nrow(join2), sum(midp$incidnum %in% midi$incidnum))
@@ -102,24 +102,24 @@ test_that("2e: join2 is correct and inner vs outer differ", {
 
 
 # Question 2f ------------------------------------------------------------------
-test_that("2f: midData is a left join of join2 onto join1", {
+test_that("2f: midData is a left join of join2 onto join1 (visible)", {
   expect_true(exists("midData"))
   dispCol <- if ("dispnum" %in% names(midData)) "dispnum" else "dispnum.x"
   expect_true(all(join2$incidnum %in% midData$incidnum))       # all join2 rows kept
-  expect_true(all(midData[[dispCol]] %in% join2[[join2Key]]))  # no extra join1 disputes
+  expect_true(all(midData[[dispCol]] %in% join1[[dispCol]]))  # no extra join1 disputes
   expect_gte(nrow(midData), nrow(join2))   # can be larger: some states appear
 })
 
 
 # Question 2g ------------------------------------------------------------------
-test_that("2g: scatterplot inputs exist", {
+test_that("2g: scatterplot inputs exist (visible)", {
   expect_true(all(c("endyear.x.y", "maxdur", "stabb.x") %in% names(midData)))
   expect_length(countryCol, nlevels(countries))           # 1 color per country
 })
 
 
 # Question 2h ------------------------------------------------------------------
-test_that("2h: longData and wideData have the right shape", {
+test_that("2h: longData and wideData have the right shape (visible)", {
   expect_named(longData, c("incidnum", "stabb", "fatalpre"))
   expect_equal(nrow(longData), nrow(midp))
   expect_equal(nrow(wideData), length(unique(midp$incidnum)))
@@ -136,7 +136,7 @@ test_that("2h: longData and wideData have the right shape", {
 
 
 # Bonus Question ---------------------------------------------------------------
-test_that("Bonus: duplicate columns removed and names restored", {
+test_that("Bonus: duplicate columns removed and names restored (visible)", {
   expect_false(any(duplicated(names(midData))))
   expect_true(all(c("dispnum", "version") %in% names(midData)))
   
