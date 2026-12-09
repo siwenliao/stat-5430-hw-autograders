@@ -1,0 +1,9 @@
+# Extra packages this homework's submission needs beyond Otter-Grader's own
+# base environment (e.g. pandas, numpy). Otter adds otter-grader itself
+# automatically — don't list it here.
+#
+# TODO: list any packages a correct submission would need to import.
+
+numpy
+pandas
+matplotlib

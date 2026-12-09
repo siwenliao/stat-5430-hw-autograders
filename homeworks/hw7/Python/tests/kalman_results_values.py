@@ -1,0 +1,3 @@
+OK_FORMAT = True
+
+test = {'name': 'kalman_results_values', 'points': 1, 'suites': [{'cases': [{'code': '\n>>> import numpy as np\n>>> expected_yt = [-1.7037539, -0.5966818, -0.7061919, -0.1226606, -0.5431923]\n>>> bool(np.allclose(results["yt"], expected_yt))\nTrue\n>>> m, p = 0, 1\n>>> expected_lower, expected_upper = [], []\n>>> for y in expected_yt:\n...     gain = (p + 0.5) / (p + 1)\n...     m = m + gain * (y - m)\n...     p = (1 - gain) * (p + 0.5)\n...     expected_lower.append(m - 2*np.sqrt(p))\n...     expected_upper.append(m + 2*np.sqrt(p))\n>>> bool(np.allclose(results["lower"], expected_lower))\nTrue\n>>> bool(np.allclose(results["upper"], expected_upper))\nTrue\n', 'hidden': True}], 'scored': True, 'type': 'doctest'}]}
