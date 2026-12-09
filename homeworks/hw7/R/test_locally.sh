@@ -24,5 +24,7 @@ cp -r "$HERE/tests" "$WORKDIR/tests"
 cd "$WORKDIR"
 Rscript -e "
   source('$SUBMISSION_NAME')
-  testthat::test_file('tests/test_submission.R', reporter = 'summary')
+  results <- testthat::test_file('tests/test_submission.R', reporter = 'summary')
+  df <- as.data.frame(results)
+  if (sum(df\$failed) > 0 || sum(df\$error) > 0) quit(status = 1)
 "
